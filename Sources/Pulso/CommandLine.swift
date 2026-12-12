@@ -1,0 +1,193 @@
+import AppKit
+import Foundation
+
+enum LocalQueue {
+    static let appDataDirectory = FileManager.default.homeDirectoryForCurrentUser
+        .appending(path: "Library/Application Support/Pulso", directoryHint: .isDirectory)
+    private static let directory = appDataDirectory.appending(path: "Inbox", directoryHint: .isDirectory)
+
+    static func enqueue(_ delivery: Delivery) throws {
+        try FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]
+        )
+        let filename = "\(Date.now.timeIntervalSince1970)-\(delivery.id.uuidString).json"
+        try JSONEncoder().encode(delivery).write(to: directory.appending(path: filename), options: .atomic)
+    }
+
+    static func drain(recording record: (Delivery) throws -> Void) -> [Delivery] {
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
+        ) else { return [] }
+        let decoder = JSONDecoder()
+        return files.filter { $0.pathExtension == "json" }
+            .sorted { $0.lastPathComponent < $1.lastPathComponent }
+            .compactMap { file in
+                guard let data = try? Data(contentsOf: file) else { return nil }
+                guard let delivery = try? decoder.decode(Delivery.self, from: data) else {
+                    try? FileManager.default.removeItem(at: file)
+                    return nil
+                }
+                do {
+                    // Keep the event pending if saving it to history fails.
+                    try record(delivery)
+                    try FileManager.default.removeItem(at: file)
+                    return delivery
+                } catch {
+                    return nil
+                }
+            }
+    }
+}
+
+enum PulsoCLI {
+    static let bundleID = "tech.sisconeto.Pulso"
+
+    static var usage: String {
+        let events = Event.allCases.map { event in
+            "  \(event.rawValue.padding(toLength: 13, withPad: " ", startingAt: 0))\(event.detail)"
+        }.joined(separator: "\n")
+
+        return """
+        Pulso — envie avisos do terminal para o Mac.
+
+        Uso
+          pulso EVENTO [opções]
+          pulso --help
+
+        Eventos
+        \(events)
+
+        Mensagem
+          --mensagem TEXTO   Texto para a fala e a notificação. Use aspas se tiver espaços.
+          --mensagem -       Lê o texto da entrada padrão, inclusive várias linhas.
+          --titulo TEXTO     Altera o título da notificação.
+
+        Canais
+          --som              Toca o som configurado para o evento.
+          --fala             Lê a mensagem em voz alta com a voz configurada.
+          --notificacao      Envia uma notificação. Requer permissão no macOS.
+
+        Sem opções de canal, o Pulso segue a configuração do evento no app.
+        Ao indicar canais, o Pulso usa apenas os escolhidos para aquele envio.
+        Você pode combinar canais sem alterar as preferências.
+
+        Exemplos
+          # Usa a configuração de Bloqueio do app.
+          pulso bloqueado --mensagem "Preciso da sua confirmação para continuar."
+
+          # Toca somente o som de Atenção.
+          pulso atencao --som
+
+          # Envia fala e notificação para este alerta.
+          pulso alerta --fala --notificacao --titulo "Produção" --mensagem "Preciso de você agora."
+
+          # Envia o texto recebido por um pipe.
+          printf '%s\\n' 'A compilação falhou.' | pulso erro --mensagem -
+
+        Enfileirado confirma que o evento foi gravado na fila local.
+        Se estiver fechado, o Pulso abre em segundo plano para processar a fila.
+        """
+    }
+
+    struct InvalidArgument: LocalizedError {
+        let errorDescription: String?
+        init(_ reason: String) { errorDescription = reason }
+    }
+
+    @MainActor
+    static func run(_ arguments: [String]) -> Int32 {
+        if arguments.isEmpty || arguments == ["--help"] || arguments == ["-h"] {
+            print(usage)
+            return 0
+        }
+
+        let delivery: Delivery
+        do {
+            delivery = try parse(arguments)
+        } catch {
+            report(error.localizedDescription + " Consulte pulso --help.")
+            return 2
+        }
+
+        guard let bundle = appBundle() else {
+            report("Abra ou instale o Pulso antes de usar a CLI.")
+            return 1
+        }
+
+        do {
+            try LocalQueue.enqueue(delivery)
+        } catch {
+            report("Não foi possível gravar o evento: \(error.localizedDescription)")
+            return 1
+        }
+
+        if NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
+            let launch = Process()
+            launch.executableURL = URL(filePath: "/usr/bin/open")
+            launch.arguments = ["-g", "-j", "-a", bundle.path]
+            do {
+                try launch.run()
+                launch.waitUntilExit()
+                guard launch.terminationStatus == 0 else {
+                    throw InvalidArgument("O macOS retornou o código \(launch.terminationStatus).")
+                }
+            } catch {
+                report("Evento \(delivery.id) enfileirado. Abra o Pulso para entregá-lo.")
+                return 1
+            }
+        }
+        print("Enfileirado: \(delivery.id.uuidString)")
+        return 0
+    }
+
+    private static func parse(_ arguments: [String]) throws -> Delivery {
+        guard let name = arguments.first, let event = Event(rawValue: name) else {
+            throw InvalidArgument("Evento desconhecido.")
+        }
+        var remaining = arguments.dropFirst().makeIterator()
+        var message: String?
+        var title: String?
+        var channels: Set<Channel> = []
+        while let option = remaining.next() {
+            switch option {
+            case "--mensagem", "--titulo":
+                guard let value = remaining.next(), !value.hasPrefix("--") else {
+                    throw InvalidArgument("Informe um texto depois de \(option).")
+                }
+                if option == "--mensagem" {
+                    message = value == "-" ? try readStdin() : value
+                } else {
+                    title = value
+                }
+            default:
+                guard option.hasPrefix("--"), let channel = Channel(rawValue: String(option.dropFirst(2))) else {
+                    throw InvalidArgument("Opção desconhecida: \(option).")
+                }
+                channels.insert(channel)
+            }
+        }
+        return Delivery(id: UUID(), event: event, message: trimmed(message), title: trimmed(title),
+                        channels: channels.isEmpty ? nil : channels)
+    }
+
+    private static func readStdin() throws -> String {
+        guard let input = String(data: FileHandle.standardInput.readDataToEndOfFile(), encoding: .utf8) else {
+            throw InvalidArgument("A mensagem da entrada padrão precisa estar em UTF-8.")
+        }
+        return input
+    }
+
+    private static func trimmed(_ text: String?) -> String? {
+        guard let value = text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        return value
+    }
+
+    private static func appBundle() -> URL? {
+        if Bundle.main.bundleIdentifier == bundleID { return Bundle.main.bundleURL }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+    }
+
+    private static func report(_ text: String) {
+        FileHandle.standardError.write(Data((text + "\n").utf8))
+    }
+}
