@@ -1,4 +1,4 @@
-"""Render the original Pulso sound set as stereo PCM."""
+"""Render the Massacote sound set as stereo PCM."""
 
 import math
 import struct

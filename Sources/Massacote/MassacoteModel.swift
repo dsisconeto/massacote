@@ -25,7 +25,7 @@ private final class ForegroundNotifications: NSObject, UNUserNotificationCenterD
 }
 
 @MainActor
-final class PulsoModel: ObservableObject {
+final class MassacoteModel: ObservableObject {
     @Published var preferences: Preferences {
         didSet {
             if let data = try? JSONEncoder().encode(preferences) {
@@ -39,15 +39,11 @@ final class PulsoModel: ObservableObject {
 
     var lastDelivery: Delivery? { history.first?.delivery }
 
-    struct Voice: Identifiable {
-        let id: String
-        let label: String
-    }
-
     private static let preferencesKey = "eventPreferences"
     private let center = UNUserNotificationCenter.current()
     private let notificationDelegate = ForegroundNotifications()
     private let speech = AVSpeechSynthesizer()
+    private let mascotPlayer = MascotPlayer()
     private var testPlayer: AVAudioPlayer?
     private var audioPlayer: AVAudioPlayer?
     private var audioQueue: [AudioRequest] = []
@@ -59,13 +55,22 @@ final class PulsoModel: ObservableObject {
     private struct AudioRequest {
         let tone: Tone?
         let speechText: String?
-        var previewVoiceIdentifier: String? = nil
+        var previewSpeech: SpeechProfile?
     }
 
-    lazy var voices: [Voice] = AVSpeechSynthesisVoice.speechVoices()
-        .filter { $0.language.hasPrefix("pt-") || $0.language == "en-US" }
-        .map { Voice(id: $0.identifier, label: "\($0.name) · \($0.language)") }
-        .sorted { $0.label.localizedStandardCompare($1.label) == .orderedAscending }
+    private struct SpeechProfile {
+        let mascot: Mascot?
+        let voice: AVSpeechSynthesisVoice?
+    }
+
+    private func speechProfile(for mascot: Mascot?) -> SpeechProfile {
+        let voice = mascot?.systemVoice ?? AVSpeechSynthesisVoice(language: "pt-BR")
+        return SpeechProfile(mascot: mascot, voice: voice)
+    }
+
+    var mascotVoiceName: String {
+        speechProfile(for: preferences.mascot).voice?.name ?? "Padrão do macOS"
+    }
 
     init() {
         let data = UserDefaults.standard.data(forKey: Self.preferencesKey)
@@ -73,10 +78,11 @@ final class PulsoModel: ObservableObject {
         let entries = ReceivedHistory.load()
         history = entries
         recordedEventIDs = Set(entries.map(\.id))
+        speech.delegate = mascotPlayer
     }
 
     func start() {
-        guard queueTask == nil else { return }
+        guard preferences.mascot != nil, queueTask == nil else { return }
         center.delegate = notificationDelegate
         queueTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -135,11 +141,11 @@ final class PulsoModel: ObservableObject {
         }
     }
 
-    func previewVoice() {
-        let voice = preferences.voiceIdentifier.flatMap(AVSpeechSynthesisVoice.init(identifier:))
-            ?? AVSpeechSynthesisVoice(language: "pt-BR")
-        audioQueue.append(AudioRequest(tone: nil, speechText: "Olá! Esta é a voz dos avisos do Pulso.",
-                                       previewVoiceIdentifier: voice?.identifier))
+    func previewVoice(for mascot: Mascot? = nil) {
+        let profile = speechProfile(for: mascot ?? preferences.mascot)
+        let message = profile.mascot.map { "Olá! Eu sou \($0.title). Este é um aviso do Massacote." }
+            ?? "Olá! Esta é a voz dos avisos do Massacote."
+        audioQueue.append(AudioRequest(tone: nil, speechText: message, previewSpeech: profile))
         startAudioQueue()
     }
 
@@ -190,9 +196,10 @@ final class PulsoModel: ObservableObject {
                     await play(tone)
                 }
                 if let text = request.speechText {
+                    let profile = request.previewSpeech ?? speechProfile(for: preferences.mascot)
                     let utterance = AVSpeechUtterance(string: text)
-                    utterance.voice = (request.previewVoiceIdentifier ?? preferences.voiceIdentifier).flatMap(AVSpeechSynthesisVoice.init(identifier:))
-                        ?? AVSpeechSynthesisVoice(language: "pt-BR")
+                    utterance.voice = profile.voice
+                    mascotPlayer.mascot = profile.mascot
                     speech.speak(utterance)
                     while speech.isSpeaking {
                         try? await Task.sleep(for: .milliseconds(100))

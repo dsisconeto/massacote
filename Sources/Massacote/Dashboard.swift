@@ -1,14 +1,17 @@
 import AppKit
 import SwiftUI
 
+extension Color {
+    static let massacoteAccent = Color(red: 1, green: 0.69, blue: 0.52)
+}
+
 private extension Color {
-    static let canvas = Color(red: 0.063, green: 0.071, blue: 0.092)
-    static let sidebar = Color(red: 0.080, green: 0.091, blue: 0.118)
-    static let panel = Color(red: 0.105, green: 0.119, blue: 0.150)
-    static let ink = Color(red: 0.940, green: 0.951, blue: 0.973)
-    static let muted = Color(red: 0.630, green: 0.672, blue: 0.738)
+    static let canvas = Color(red: 0.103, green: 0.063, blue: 0.108)
+    static let sidebar = Color(red: 0.133, green: 0.079, blue: 0.140)
+    static let panel = Color(red: 0.174, green: 0.111, blue: 0.178)
+    static let ink = Color(red: 0.985, green: 0.944, blue: 0.919)
+    static let muted = Color(red: 0.745, green: 0.675, blue: 0.727)
     static let rule = Color.white.opacity(0.09)
-    static let accent = Color(red: 0.770, green: 0.704, blue: 1)
 }
 
 private extension Event {
@@ -33,17 +36,6 @@ private extension Event {
         case .notice: Color(red: 0.68, green: 0.77, blue: 1.00)
         }
     }
-
-    var waveform: [CGFloat] {
-        switch self {
-        case .completed: [5, 8, 14, 27, 36, 21, 11, 16, 26, 42, 54, 30, 16, 8, 5]
-        case .error: [6, 13, 36, 55, 34, 14, 7, 27, 40, 24, 12, 7, 6, 4, 3]
-        case .blocked: [6, 17, 37, 49, 30, 12, 6, 11, 35, 49, 30, 16, 9, 6, 4]
-        case .warning: [5, 16, 31, 42, 22, 7, 13, 20, 39, 50, 38, 16, 10, 5, 4]
-        case .alert: [17, 34, 53, 27, 7, 22, 42, 60, 37, 7, 25, 45, 53, 28, 12]
-        case .notice: [4, 13, 31, 46, 37, 19, 11, 18, 28, 35, 27, 16, 10, 6, 4]
-        }
-    }
 }
 
 struct Dashboard: View {
@@ -54,14 +46,14 @@ struct Dashboard: View {
         case integration
     }
 
-    @ObservedObject var model: PulsoModel
+    @ObservedObject var model: MassacoteModel
     @Environment(\.scenePhase) private var scenePhase
     @State private var selection: Page = .event(.completed)
     @State private var copiedText: String?
     @State private var tested = false
 
     private let agentInstructions = """
-    Use ~/.local/bin/pulso para me avisar durante a tarefa. Envie uma frase curta em português com --mensagem. Use concluido ao terminar, erro quando uma falha impedir a execução, bloqueado quando precisar de mim, atencao para um risco que permita continuar, alerta para algo urgente e aviso para uma atualização. Respeite os canais configurados no app.
+    Use ~/.local/bin/massacote para me avisar durante a tarefa. Envie uma frase curta em português com --mensagem. Use concluido ao terminar, erro quando uma falha impedir a execução, bloqueado quando precisar de mim, atencao para um risco que permita continuar, alerta para algo urgente e aviso para uma atualização. Respeite os canais configurados no app.
     """
 
     var body: some View {
@@ -93,6 +85,7 @@ struct Dashboard: View {
         }
         .frame(minWidth: 860, minHeight: 626)
         .foregroundStyle(Color.ink)
+        .tint(.massacoteAccent)
         .background(Color.canvas)
         .ignoresSafeArea()
         .onChange(of: selection) { _, _ in
@@ -102,7 +95,7 @@ struct Dashboard: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { Task { await model.requestPermission() } }
         }
-        .alert("Pulso", isPresented: Binding(
+        .alert("Massacote", isPresented: Binding(
             get: { model.playbackError != nil }, set: { if !$0 { model.dismissError() } }
         )) {
             Button("OK") { model.dismissError() }
@@ -120,8 +113,8 @@ struct Dashboard: View {
                     .frame(width: 49, height: 49)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Pulso").font(.system(size: 16, weight: .semibold, design: .rounded))
-                    Text("Alertas no Mac").font(.system(size: 12)).foregroundStyle(Color.muted)
+                    Text("Massacote").font(.system(size: 16, weight: .semibold, design: .rounded))
+                    Text("Seu mascote de avisos").font(.system(size: 12)).foregroundStyle(Color.muted)
                 }
             }
             .padding(.bottom, 34)
@@ -137,9 +130,9 @@ struct Dashboard: View {
             }
             Rectangle().fill(Color.rule).frame(height: 1).padding(.vertical, 20)
             VStack(spacing: 4) {
-                navButton("Voz", icon: "speaker.wave.2", color: .accent, target: .voice)
-                navButton("Histórico", icon: "clock.arrow.circlepath", color: .accent, target: .history)
-                navButton("Integração", icon: "terminal", color: .accent, target: .integration)
+                navButton("Mascote", icon: "pawprint.fill", color: .massacoteAccent, target: .voice)
+                navButton("Histórico", icon: "clock.arrow.circlepath", color: .massacoteAccent, target: .history)
+                navButton("Integração", icon: "terminal", color: .massacoteAccent, target: .integration)
             }
             Spacer(minLength: 22)
             Rectangle().fill(Color.rule).frame(height: 1).padding(.bottom, 15)
@@ -235,7 +228,7 @@ struct Dashboard: View {
                     divider
                     channelRow("Fala", detail: "Leia em voz alta a mensagem do Codex.", icon: "speaker.wave.2",
                                channel: .speech, event: event) {
-                        voicePicker
+                        Text(model.mascotVoiceName)
                     }
                     divider
                     channelRow("Notificação", detail: "Mostre a mensagem no macOS.", icon: "bell",
@@ -264,15 +257,19 @@ struct Dashboard: View {
                 Text(event.detail).font(.system(size: 13)).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 6)
-            HStack(spacing: 5) {
-                ForEach(Array(event.waveform.enumerated()), id: \.offset) { _, height in
-                    Capsule()
-                        .fill(event.color.opacity(0.25 + Double(height) / 115))
-                        .frame(width: 4, height: height)
+            if let mascot = model.preferences.mascot {
+                Group {
+                    if let artwork = IllustratedMascot.artwork(for: mascot) {
+                        artwork.view(openness: 0)
+                    } else {
+                        Image(systemName: mascot.symbol)
+                            .font(.system(size: 43, weight: .medium))
+                            .foregroundStyle(Color.massacoteAccent)
+                    }
                 }
+                .frame(width: 108, height: 108)
+                .accessibilityHidden(true)
             }
-            .padding(.trailing, 8)
-            .accessibilityHidden(true)
         }
         .padding(23)
         .background {
@@ -340,7 +337,7 @@ struct Dashboard: View {
     }
 
     private func eventFooter(_ event: Event) -> some View {
-        let command = "pulso \(event.rawValue) --mensagem \"…\""
+        let command = "massacote \(event.rawValue) --mensagem \"…\""
         return HStack(spacing: 10) {
             Button {
                 copy(command.replacingOccurrences(of: "…", with: event.sample), key: command)
@@ -371,22 +368,29 @@ struct Dashboard: View {
         }
     }
 
-    private var voicePicker: some View {
-        Picker("Voz padrão", selection: $model.preferences.voiceIdentifier) {
-            Text("Automática · Português (Brasil)").tag(nil as String?)
-            ForEach(model.voices) { voice in Text(voice.label).tag(Optional(voice.id)) }
-        }
-        .labelsHidden()
-        .frame(width: 234)
-    }
-
     private var voicePage: some View {
         VStack(alignment: .leading, spacing: 22) {
-            pageHeader("Voz", icon: "speaker.wave.2",
-                       detail: "Escolha a voz que lê os avisos de todos os eventos.")
-            integrationCard("Voz dos avisos") {
-                voicePicker
-                Button("Ouvir exemplo") { model.previewVoice() }
+            pageHeader("Seu mascote", icon: "pawprint.fill",
+                       detail: "Escolha quem vai ler os avisos no seu Mac.")
+            integrationCard("Personagem e voz") {
+                Picker("Mascote", selection: $model.preferences.mascot) {
+                    ForEach(Mascot.allCases) { mascot in
+                        Text(mascot.title).tag(Optional(mascot))
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 234)
+                if let mascot = model.preferences.mascot, let artwork = IllustratedMascot.artwork(for: mascot) {
+                    artwork.view(openness: 0)
+                        .frame(width: 100, height: 100)
+                        .accessibilityHidden(true)
+                }
+                LabeledContent("Voz do macOS", value: model.mascotVoiceName)
+                Text("O personagem aparece sobre os outros apps enquanto lê o aviso.")
+                    .font(.caption)
+                    .foregroundStyle(Color.muted)
+                Button("Testar mascote") { model.previewVoice() }
+                    .disabled(model.preferences.mascot == nil)
             }
         }
     }
@@ -394,13 +398,13 @@ struct Dashboard: View {
     private var historyPage: some View {
         VStack(alignment: .leading, spacing: 24) {
             pageHeader("Histórico", icon: "clock.arrow.circlepath",
-                       detail: "Eventos recebidos pelo Pulso, do mais recente ao mais antigo.")
+                       detail: "Eventos recebidos pelo Massacote, do mais recente ao mais antigo.")
             if model.history.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Nenhum evento recebido").font(.system(size: 16, weight: .semibold))
                     Text("Envie um aviso pelo terminal para começar.")
                         .font(.system(size: 13)).foregroundStyle(Color.muted)
-                    Text("pulso aviso --mensagem \"Olá, Pulso!\"")
+                    Text("massacote aviso --mensagem \"Olá, Massacote!\"")
                         .font(.system(size: 12, design: .monospaced))
                         .textSelection(.enabled)
                 }
@@ -467,7 +471,7 @@ struct Dashboard: View {
         VStack(alignment: .leading, spacing: 8) {
             Image(systemName: icon)
                 .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(Color.accent)
+                .foregroundStyle(Color.massacoteAccent)
                 .accessibilityHidden(true)
             Text(title).font(.system(size: 33, weight: .bold, design: .rounded))
                 .accessibilityAddTraits(.isHeader)
@@ -490,12 +494,12 @@ struct Dashboard: View {
                     Label(copiedText == "instructions" ? "Instruções copiadas" : "Copiar instruções",
                           systemImage: copiedText == "instructions" ? "checkmark" : "document.on.document")
                 }
-                .buttonStyle(ActionButton(color: .accent))
+                .buttonStyle(ActionButton(color: .massacoteAccent))
             }
             integrationCard("Canais por comando") {
                 Text("Combine --som, --fala e --notificacao para escolher os canais de um evento.")
                     .font(.system(size: 12)).foregroundStyle(Color.muted)
-                Text("pulso alerta --fala --mensagem \"Preciso de você.\"")
+                Text("massacote alerta --fala --mensagem \"Preciso de você.\"")
                     .font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
             }
         }

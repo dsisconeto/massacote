@@ -3,7 +3,7 @@ import Foundation
 
 enum LocalQueue {
     static let appDataDirectory = FileManager.default.homeDirectoryForCurrentUser
-        .appending(path: "Library/Application Support/Pulso", directoryHint: .isDirectory)
+        .appending(path: "Library/Application Support/Massacote", directoryHint: .isDirectory)
     private static let directory = appDataDirectory.appending(path: "Inbox", directoryHint: .isDirectory)
 
     static func enqueue(_ delivery: Delivery) throws {
@@ -39,8 +39,8 @@ enum LocalQueue {
     }
 }
 
-enum PulsoCLI {
-    static let bundleID = "tech.sisconeto.Pulso"
+enum MassacoteCLI {
+    static let bundleID = "tech.sisconeto.massacote"
 
     static var usage: String {
         let events = Event.allCases.map { event in
@@ -48,11 +48,11 @@ enum PulsoCLI {
         }.joined(separator: "\n")
 
         return """
-        Pulso — envie avisos do terminal para o Mac.
+        Massacote — envie avisos do terminal para o Mac.
 
         Uso
-          pulso EVENTO [opções]
-          pulso --help
+          massacote EVENTO [opções]
+          massacote --help
 
         Eventos
         \(events)
@@ -67,25 +67,25 @@ enum PulsoCLI {
           --fala             Lê a mensagem em voz alta com a voz configurada.
           --notificacao      Envia uma notificação. Requer permissão no macOS.
 
-        Sem opções de canal, o Pulso segue a configuração do evento no app.
-        Ao indicar canais, o Pulso usa apenas os escolhidos para aquele envio.
+        Sem opções de canal, o Massacote segue a configuração do evento no app.
+        Ao indicar canais, o Massacote usa apenas os escolhidos para aquele envio.
         Você pode combinar canais sem alterar as preferências.
 
         Exemplos
           # Usa a configuração de Bloqueio do app.
-          pulso bloqueado --mensagem "Preciso da sua confirmação para continuar."
+          massacote bloqueado --mensagem "Preciso da sua confirmação para continuar."
 
           # Toca somente o som de Atenção.
-          pulso atencao --som
+          massacote atencao --som
 
           # Envia fala e notificação para este alerta.
-          pulso alerta --fala --notificacao --titulo "Produção" --mensagem "Preciso de você agora."
+          massacote alerta --fala --notificacao --titulo "Produção" --mensagem "Preciso de você agora."
 
           # Envia o texto recebido por um pipe.
-          printf '%s\\n' 'A compilação falhou.' | pulso erro --mensagem -
+          printf '%s\\n' 'A compilação falhou.' | massacote erro --mensagem -
 
         Enfileirado confirma que o evento foi gravado na fila local.
-        Se estiver fechado, o Pulso abre em segundo plano para processar a fila.
+        Se estiver fechado, o Massacote abre em segundo plano para processar a fila.
         """
     }
 
@@ -105,12 +105,12 @@ enum PulsoCLI {
         do {
             delivery = try parse(arguments)
         } catch {
-            report(error.localizedDescription + " Consulte pulso --help.")
+            report(error.localizedDescription + " Consulte massacote --help.")
             return 2
         }
 
         guard let bundle = appBundle() else {
-            report("Abra ou instale o Pulso antes de usar a CLI.")
+            report("Abra ou instale o Massacote antes de usar a CLI.")
             return 1
         }
 
@@ -124,7 +124,7 @@ enum PulsoCLI {
         if NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
             let launch = Process()
             launch.executableURL = URL(filePath: "/usr/bin/open")
-            launch.arguments = ["-g", "-j", "-a", bundle.path]
+            launch.arguments = ["-g", "-a", bundle.path]
             do {
                 try launch.run()
                 launch.waitUntilExit()
@@ -132,7 +132,7 @@ enum PulsoCLI {
                     throw InvalidArgument("O macOS retornou o código \(launch.terminationStatus).")
                 }
             } catch {
-                report("Evento \(delivery.id) enfileirado. Abra o Pulso para entregá-lo.")
+                report("Evento \(delivery.id) enfileirado. Abra o Massacote para entregá-lo.")
                 return 1
             }
         }
@@ -184,6 +184,12 @@ enum PulsoCLI {
 
     private static func appBundle() -> URL? {
         if Bundle.main.bundleIdentifier == bundleID { return Bundle.main.bundleURL }
+        let executable = URL(filePath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+        let containingApp = executable.deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        if containingApp.pathExtension == "app", Bundle(url: containingApp)?.bundleIdentifier == bundleID {
+            return containingApp
+        }
         return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
     }
 

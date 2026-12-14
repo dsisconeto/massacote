@@ -72,7 +72,7 @@ enum Tone: String, CaseIterable, Codable, Identifiable {
         case .fracture: "Fratura"
         case .beacon: "Farol"
         case .signal: "Sinal"
-        case .pulse: "Pulso"
+        case .pulse: "Disparo"
         case .ripple: "Onda"
         case .drift: "Brisa"
         }
@@ -86,7 +86,7 @@ struct Profile: Codable {
 
 struct Preferences: Codable {
     var profiles: [Event: Profile] = [:]
-    var voiceIdentifier: String?
+    var mascot: Mascot?
     var soundVolume = 0.75
 
     subscript(event: Event) -> Profile {

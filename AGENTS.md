@@ -4,7 +4,7 @@ Em ambientes que usam RTK, siga as instruções locais da ferramenta ao executar
 
 # Avisos locais ao usuário
 
-Quando a CLI estiver instalada em `~/.local/bin/pulso`, use-a para avisar o usuário durante o trabalho. Passe uma frase curta em português com `--mensagem` e preserve os canais escolhidos no app.
+Quando a CLI estiver instalada em `~/.local/bin/massacote`, use-a para avisar o usuário durante o trabalho. Passe uma frase curta em português com `--mensagem` e preserve os canais escolhidos no app.
 
 - `concluido` ao terminar e verificar a tarefa.
 - `erro` quando uma falha impedir a execução.
@@ -13,4 +13,4 @@ Quando a CLI estiver instalada em `~/.local/bin/pulso`, use-a para avisar o usu�
 - `alerta` para algo urgente.
 - `aviso` para uma atualização que o usuário precise conhecer.
 
-Exemplo: `rtk proxy ~/.local/bin/pulso concluido --mensagem "Terminei a implementação e verifiquei o build."`
+Exemplo: `rtk proxy ~/.local/bin/massacote concluido --mensagem "Terminei a implementação e verifiquei o build."`
