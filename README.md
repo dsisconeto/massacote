@@ -33,7 +33,9 @@ Na primeira abertura, escolha um mascote e clique em **Continuar** para abrir a 
 
 ## Usar com agentes de terminal
 
-Em **Integração**, escolha **Todos os projetos** ou **Apenas este projeto**. Clique em **Copiar prompt** e cole no chat do Codex, Claude Code ou outro agente de terminal. Para configurar um projeto específico, abra o chat na pasta desse projeto. O prompt pede que o agente consulte a ajuda da CLI, salve as instruções no escopo escolhido e envie um aviso de teste.
+Em **Integração**, escolha **Todos os projetos** ou **Apenas este projeto**. Clique em **Copiar prompt** e cole no chat do Codex, Claude Code ou outro agente de terminal. Para configurar um projeto específico, abra o chat na pasta desse projeto. O prompt pede que o agente verifique a CLI e salve as instruções no escopo escolhido.
+
+No Codex e no Claude Code locais, o prompt também configura o hook `UserPromptSubmit`, que acrescenta um lembrete silencioso a cada solicitação. O agente usa a CLI quando precisa de uma resposta, decisão ou ação sua, ou quando entrega uma tarefa concluída e verificada. Cada mensagem inclui o projeto ou a tarefa e o resultado ou a ação esperada. Início de tarefa e andamento de rotina ficam no chat. No Codex, revise e confie no hook em `/hooks` na CLI.
 
 ```sh
 ~/.local/bin/massacote concluido --mensagem "A migração terminou e os testes passaram."

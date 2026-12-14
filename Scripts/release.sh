@@ -14,7 +14,7 @@ stage="$root/.build/releases/$version-$build"
 archive="$stage/Massacote.xcarchive"
 exported="$stage/notarizado"
 app="$exported/Massacote.app"
-zip="$root/dist/Massacote-$version-arm64.zip"
+dmg="$root/dist/Massacote-$version-arm64.dmg"
 xcode="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 xcodebuild="$xcode/usr/bin/xcodebuild"
 export DEVELOPER_DIR="$xcode"
@@ -113,16 +113,47 @@ PY
             mv "$scratch/notarizado" "$exported"
             rm -rf -- "$scratch"
         fi
-        scratch="$(mktemp -d "$stage/.zip.XXXXXX")"
-        trap 'rm -rf -- "$scratch"' EXIT
-        ditto -c -k --keepParent "$app" "$scratch/Massacote.zip"
-        unzip -tq "$scratch/Massacote.zip"
-        ditto -x -k "$scratch/Massacote.zip" "$scratch/check"
-        codesign --verify --strict "$scratch/check/Massacote.app"
-        xcrun stapler validate "$scratch/check/Massacote.app"
-        spctl --assess --type execute --verbose=2 "$scratch/check/Massacote.app"
-        mv "$scratch/Massacote.zip" "$zip"
-        printf 'App: %s\nZIP: %s\n' "$app" "$zip"
+        scratch="$(mktemp -d "$stage/.dmg.XXXXXX")"
+        mount="$scratch/mount"
+        mounted=false
+        cleanup_image() {
+            if "$mounted" && ! hdiutil detach "$mount"; then
+                printf 'Não foi possível desmontar a imagem em %s.\n' "$mount" >&2
+                return
+            fi
+            rm -rf -- "$scratch"
+        }
+        trap cleanup_image EXIT
+        mkdir "$mount"
+        image="$dmg"
+        if [[ ! -f "$image" ]]; then
+            image="$scratch/Massacote.dmg"
+            mkdir "$scratch/contents"
+            ditto "$app" "$scratch/contents/Massacote.app"
+            ln -s /Applications "$scratch/contents/Applications"
+            hdiutil create -volname Massacote -srcfolder "$scratch/contents" -format UDZO "$image"
+        fi
+        hdiutil verify "$image"
+        hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$image"
+        mounted=true
+        [[ "$(readlink "$mount/Applications")" == /Applications ]]
+        ditto "$mount/Massacote.app" "$scratch/check/Massacote.app"
+        hdiutil detach "$mount"
+        mounted=false
+        packaged_app="$scratch/check/Massacote.app"
+        packaged_plist="$packaged_app/Contents/Info.plist"
+        [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$packaged_plist")" == "$version" ]]
+        [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$packaged_plist")" == "$build" ]]
+        cmp "$app/Contents/_CodeSignature/CodeResources" "$packaged_app/Contents/_CodeSignature/CodeResources"
+        cmp "$app/Contents/MacOS/Massacote" "$packaged_app/Contents/MacOS/Massacote"
+        codesign --verify --strict "$packaged_app"
+        xcrun stapler validate "$packaged_app"
+        spctl --assess --type execute --verbose=2 "$packaged_app"
+        if [[ "$image" != "$dmg" ]]; then
+            mkdir -p "$(dirname "$dmg")"
+            mv "$image" "$dmg"
+        fi
+        printf 'App: %s\nDMG: %s\n' "$app" "$dmg"
         ;;
     *)
         printf 'Uso: bash Scripts/release.sh {prepare|submit|package}\n' >&2

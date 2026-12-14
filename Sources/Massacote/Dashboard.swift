@@ -490,7 +490,7 @@ struct Dashboard: View {
     private var integrationPage: some View {
         VStack(alignment: .leading, spacing: 22) {
             pageHeader("Integração com agentes", icon: "terminal",
-                       detail: "Copie um prompt e cole no chat do Codex, Claude Code ou outro agente de terminal.")
+                       detail: "Copie um prompt para receber avisos quando o agente precisar de você ou concluir uma tarefa.")
             ForEach(IntegrationScope.allCases, id: \.self) { scope in
                 integrationPromptCard(scope)
             }
