@@ -27,13 +27,13 @@ O app compilado fica em `dist/Massacote.app`. O instalador coloca uma cópia em 
 
 No ícone de pata do Massacote na barra de menus, escolha **Configurações…** para abrir a janela. O Massacote aparece no Dock enquanto a janela está aberta. Ao fechá-la, o app volta para a barra de menus e continua recebendo avisos. A CLI inicia o app em segundo plano quando necessário.
 
-Ao abrir a janela do Massacote pela primeira vez, o macOS pede autorização para enviar notificações. Se você já tiver recusado o pedido, use **Abrir Ajustes** em um evento com o canal **Notificação** ligado. O macOS gerencia os banners e os modos de Foco.
+O macOS pode pedir autorização para enviar notificações ao abrir as configurações do Massacote. Se você já tiver recusado o pedido, use **Abrir Ajustes** em um evento com o canal **Notificação** ligado. O macOS gerencia os banners e os modos de Foco.
 
-Na primeira abertura, escolha um mascote para começar. Cada mascote usa uma voz em português do Brasil do macOS, conforme as vozes disponíveis. Para trocar ou ouvir uma amostra, abra **Configurações… → Mascote** e use **Testar mascote**. O personagem aparece sobre os outros apps e anima a boca enquanto lê o aviso.
+Na primeira abertura, escolha um mascote e clique em **Continuar** para abrir a aba **Integração**. Cada mascote usa uma voz em português do Brasil do macOS, conforme as vozes disponíveis. Para trocar ou ouvir uma amostra, abra **Configurações… → Mascote** e use **Testar mascote**. O personagem aparece sobre os outros apps e anima a boca enquanto lê o aviso.
 
-## Usar com o Codex
+## Usar com agentes de terminal
 
-Em **Integração com Codex**, copie as instruções para um chat ou para o `AGENTS.md` dos projetos em que deseja receber avisos. A CLI é uma integração local que o Codex pode chamar diretamente pelo terminal.
+Em **Integração**, escolha **Todos os projetos** ou **Apenas este projeto**. Clique em **Copiar prompt** e cole no chat do Codex, Claude Code ou outro agente de terminal. Para configurar um projeto específico, abra o chat na pasta desse projeto. O prompt pede que o agente consulte a ajuda da CLI, salve as instruções no escopo escolhido e envie um aviso de teste.
 
 ```sh
 ~/.local/bin/massacote concluido --mensagem "A migração terminou e os testes passaram."

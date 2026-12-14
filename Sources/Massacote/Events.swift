@@ -23,12 +23,12 @@ enum Event: String, CaseIterable, Codable, Identifiable {
 
     var detail: String {
         switch self {
-        case .completed: "Quando o Codex termina uma tarefa."
+        case .completed: "Quando uma tarefa é concluída."
         case .error: "Quando uma execução falha."
-        case .blocked: "Quando o Codex precisa de você para continuar."
+        case .blocked: "Quando o agente precisa de você para continuar."
         case .warning: "Quando vale prestar atenção e o trabalho pode seguir."
         case .alert: "Quando algo precisa da sua atenção agora."
-        case .notice: "Quando o Codex tem uma atualização para você."
+        case .notice: "Quando há uma atualização sobre a tarefa."
         }
     }
 

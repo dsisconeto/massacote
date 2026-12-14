@@ -48,13 +48,21 @@ struct Dashboard: View {
 
     @ObservedObject var model: MassacoteModel
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selection: Page = .event(.completed)
+    @State private var selection: Page
     @State private var copiedText: String?
     @State private var tested = false
 
-    private let agentInstructions = """
-    Use ~/.local/bin/massacote para me avisar durante a tarefa. Envie uma frase curta em português com --mensagem. Use concluido ao terminar, erro quando uma falha impedir a execução, bloqueado quando precisar de mim, atencao para um risco que permita continuar, alerta para algo urgente e aviso para uma atualização. Respeite os canais configurados no app.
-    """
+    init(model: MassacoteModel, startsAtIntegration: Bool) {
+        self.model = model
+        self.startsAtIntegration = startsAtIntegration
+        _selection = State(initialValue: startsAtIntegration ? .integration : .event(.completed))
+    }
+
+    private let startsAtIntegration: Bool
+
+    private var shouldRequestNotificationPermission: Bool {
+        scenePhase == .active && (!startsAtIntegration || selection != .integration)
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -92,8 +100,8 @@ struct Dashboard: View {
             copiedText = nil
             tested = false
         }
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { Task { await model.requestPermission() } }
+        .onChange(of: shouldRequestNotificationPermission, initial: true) { _, shouldRequest in
+            if shouldRequest { Task { await model.requestPermission() } }
         }
         .alert("Massacote", isPresented: Binding(
             get: { model.playbackError != nil }, set: { if !$0 { model.dismissError() } }
@@ -226,7 +234,7 @@ struct Dashboard: View {
                         }
                     }
                     divider
-                    channelRow("Fala", detail: "Leia em voz alta a mensagem do Codex.", icon: "speaker.wave.2",
+                    channelRow("Fala", detail: "Leia em voz alta a mensagem do agente.", icon: "speaker.wave.2",
                                channel: .speech, event: event) {
                         Text(model.mascotVoiceName)
                     }
@@ -481,20 +489,10 @@ struct Dashboard: View {
 
     private var integrationPage: some View {
         VStack(alignment: .leading, spacing: 22) {
-            pageHeader("Integração com Codex", icon: "terminal",
-                       detail: "Use a CLI para enviar uma mensagem a partir de uma tarefa.")
-            integrationCard("Instruções para o Codex") {
-                Text("Cole este texto no chat ou no AGENTS.md do projeto.")
-                    .font(.system(size: 12)).foregroundStyle(Color.muted)
-                Text(agentInstructions)
-                    .font(.system(size: 13)).lineSpacing(5).textSelection(.enabled)
-                Button {
-                    copy(agentInstructions, key: "instructions")
-                } label: {
-                    Label(copiedText == "instructions" ? "Instruções copiadas" : "Copiar instruções",
-                          systemImage: copiedText == "instructions" ? "checkmark" : "document.on.document")
-                }
-                .buttonStyle(ActionButton(color: .massacoteAccent))
+            pageHeader("Integração com agentes", icon: "terminal",
+                       detail: "Copie um prompt e cole no chat do Codex, Claude Code ou outro agente de terminal.")
+            ForEach(IntegrationScope.allCases, id: \.self) { scope in
+                integrationPromptCard(scope)
             }
             integrationCard("Canais por comando") {
                 Text("Combine --som, --fala e --notificacao para escolher os canais de um evento.")
@@ -502,6 +500,32 @@ struct Dashboard: View {
                 Text("massacote alerta --fala --mensagem \"Preciso de você.\"")
                     .font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
             }
+        }
+    }
+
+    private func integrationPromptCard(_ scope: IntegrationScope) -> some View {
+        let prompt = scope.prompt
+        let key = "integration-\(scope)"
+        let isCopied = copiedText == key
+
+        return integrationCard(scope.title) {
+            Text(scope.summary)
+                .font(.system(size: 13)).foregroundStyle(Color.muted)
+            Button {
+                copy(prompt, key: key)
+            } label: {
+                Label(isCopied ? "Prompt copiado" : "Copiar prompt",
+                      systemImage: isCopied ? "checkmark" : "document.on.document")
+            }
+            .buttonStyle(ActionButton(color: .massacoteAccent))
+            .accessibilityLabel(isCopied ? "Prompt copiado — \(scope.title)" : "Copiar prompt — \(scope.title)")
+            DisclosureGroup("Ver prompt") {
+                Text(prompt)
+                    .font(.system(size: 13)).lineSpacing(5)
+                    .textSelection(.enabled)
+                    .padding(.top, 8)
+            }
+            .accessibilityLabel("Ver prompt — \(scope.title)")
         }
     }
 

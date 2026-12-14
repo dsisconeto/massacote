@@ -17,54 +17,17 @@ enum EntryPoint {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = MassacoteModel()
-    private var mascotSetup: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if model.preferences.mascot == nil {
-            showMascotSetup()
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
         } else {
             model.start()
         }
     }
 
-    func settingsCanOpen() -> Bool {
-        guard model.preferences.mascot != nil else {
-            showMascotSetup()
-            return false
-        }
-        return true
-    }
-
-    private func showMascotSetup() {
-        let window: NSWindow
-        if let mascotSetup {
-            window = mascotSetup
-        } else {
-            window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 538),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-            window.title = "Boas-vindas ao Massacote"
-            window.isReleasedWhenClosed = false
-            window.contentView = NSHostingView(rootView: MascotSetup(model: model) { [weak self] mascot in
-                guard let self else { return }
-                model.preferences.mascot = mascot
-                mascotSetup?.close()
-                mascotSetup = nil
-                NSApp.setActivationPolicy(.accessory)
-                model.start()
-            })
-            window.center()
-            mascotSetup = window
-        }
-        NSApp.setActivationPolicy(.regular)
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
-
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        settingsCanOpen()
-    }
 }
 
 struct MassacoteApp: App {
@@ -72,24 +35,24 @@ struct MassacoteApp: App {
 
     var body: some Scene {
         Window("Massacote", id: "settings") {
-            Dashboard(model: delegate.model)
+            SettingsContent(model: delegate.model)
                 .preferredColorScheme(.dark)
                 .background(SettingsWindowLifecycle())
         }
-        .defaultLaunchBehavior(.suppressed)
+        .defaultLaunchBehavior(delegate.model.preferences.mascot == nil ? .presented : .suppressed)
         .restorationBehavior(.disabled)
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
         .defaultSize(width: 980, height: 652)
         .commands {
             CommandGroup(after: .windowArrangement) {
-                SettingsButton(delegate: delegate)
+                SettingsButton()
                     .keyboardShortcut(",", modifiers: .command)
             }
         }
 
         MenuBarExtra("Massacote", systemImage: "pawprint.fill") {
-            SettingsButton(delegate: delegate)
+            SettingsButton()
             Button("Testar som de conclusão") {
                 delegate.model.playSample(delegate.model.preferences[.completed].tone)
             }
@@ -99,13 +62,28 @@ struct MassacoteApp: App {
     }
 }
 
+private struct SettingsContent: View {
+    @ObservedObject var model: MassacoteModel
+    @State private var startsAtIntegration = false
+
+    var body: some View {
+        if model.preferences.mascot == nil {
+            MascotSetup(model: model) { mascot in
+                startsAtIntegration = true
+                model.preferences.mascot = mascot
+                model.start()
+            }
+        } else {
+            Dashboard(model: model, startsAtIntegration: startsAtIntegration)
+        }
+    }
+}
+
 private struct SettingsButton: View {
-    let delegate: AppDelegate
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         Button("Configurações…") {
-            guard delegate.settingsCanOpen() else { return }
             NSApp.setActivationPolicy(.regular)
             Task { @MainActor in
                 openWindow(id: "settings")
