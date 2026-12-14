@@ -1,8 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
+app="${1:-}"
+if [[ -n "$app" && "$app" != /* ]]; then app="$PWD/$app"; fi
 cd "$(dirname "$0")/.."
-app="$PWD/dist/Massacote.app"
+app="${app:-$PWD/dist/Massacote.app}"
 applications="$HOME/Applications"
 bin="$HOME/.local/bin"
 target="$applications/Massacote.app"
@@ -22,8 +24,12 @@ if pgrep -f -u "$(id -u)" "^$executable( |$)" >/dev/null; then
     printf 'Encerre o Massacote antes de atualizar.\n' >&2
     exit 1
 fi
-if [[ ! -d "$app" ]]; then
+if [[ ! -d "$app" && $# -eq 0 ]]; then
     bash Scripts/build-app.sh
+fi
+if [[ "$(defaults read "$app/Contents/Info" CFBundleIdentifier 2>/dev/null)" != "$bundle_id" ]]; then
+    printf 'Pacote do Massacote ausente ou inválido em %s.\n' "$app" >&2
+    exit 1
 fi
 
 mkdir -p "$applications" "$bin"

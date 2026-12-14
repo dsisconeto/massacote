@@ -64,12 +64,12 @@ final class MassacoteModel: ObservableObject {
     }
 
     private func speechProfile(for mascot: Mascot?) -> SpeechProfile {
-        let voice = mascot?.systemVoice ?? AVSpeechSynthesisVoice(language: "pt-BR")
+        let voice = (mascot ?? .dog).systemVoice
         return SpeechProfile(mascot: mascot, voice: voice)
     }
 
     var mascotVoiceName: String {
-        speechProfile(for: preferences.mascot).voice?.name ?? "Padrão do macOS"
+        speechProfile(for: preferences.mascot).voice?.name ?? "Nenhuma voz disponível"
     }
 
     init() {
@@ -197,8 +197,12 @@ final class MassacoteModel: ObservableObject {
                 }
                 if let text = request.speechText {
                     let profile = request.previewSpeech ?? speechProfile(for: preferences.mascot)
+                    guard let voice = profile.voice else {
+                        playbackError = "Nenhuma das vozes do Massacote está disponível em português do Brasil."
+                        continue
+                    }
                     let utterance = AVSpeechUtterance(string: text)
-                    utterance.voice = profile.voice
+                    utterance.voice = voice
                     mascotPlayer.mascot = profile.mascot
                     speech.speak(utterance)
                     while speech.isSpeaking {

@@ -28,7 +28,7 @@ struct MascotSetup: View {
             }
             HStack(spacing: 12) {
                 if let selected {
-                    Text("\(selected.title) · \(selected.systemVoice?.name ?? "Voz padrão")")
+                    Text("\(selected.title) · \(selected.systemVoice?.name ?? "Nenhuma voz disponível")")
                         .foregroundStyle(.secondary)
                     Button("Testar voz") { model.previewVoice(for: selected) }
                 } else {

@@ -14,3 +14,7 @@ Quando a CLI estiver instalada em `~/.local/bin/massacote`, use-a para avisar o 
 - `aviso` para uma atualização que o usuário precise conhecer.
 
 Exemplo: `rtk proxy ~/.local/bin/massacote concluido --mensagem "Terminei a implementação e verifiquei o build."`
+
+# Releases do Massacote
+
+Quando o usuário pedir para fazer uma release neste projeto, siga a skill `massacote-release` em `.agents/skills/massacote-release/SKILL.md`.

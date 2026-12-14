@@ -40,21 +40,17 @@ enum Mascot: String, Codable, CaseIterable, Identifiable {
 
     var voiceNames: [String] {
         let preferred = switch self {
-        case .dog, .vesper: "Reed"
-        case .cat, .lira: "Luciana"
-        case .gopher, .brasa, .pipo: "Rocko"
-        case .vento, .caio: "Eddy"
-        case .nucleo: "Grandpa"
+        case .dog, .gopher, .brasa, .nucleo, .pipo: "Rocko"
+        case .cat, .lira, .faia: "Luciana"
+        case .vesper, .vento, .caio: "Eddy"
         case .sol, .luna: "Flo"
-        case .brisa: "Sandy"
-        case .iris: "Shelley"
-        case .faia: "Grandma"
+        case .brisa, .iris: "Sandy"
         }
         let alternatives = switch self {
         case .cat, .lira, .sol, .brisa, .iris, .luna, .faia:
-            ["Luciana", "Sandy", "Flo", "Shelley", "Grandma"]
+            ["Luciana", "Sandy", "Flo", "Eddy", "Rocko"]
         default:
-            ["Eddy", "Reed", "Rocko", "Grandpa"]
+            ["Eddy", "Rocko", "Luciana", "Sandy", "Flo"]
         }
         return [preferred] + alternatives.filter { $0 != preferred }
     }
@@ -63,7 +59,7 @@ enum Mascot: String, Codable, CaseIterable, Identifiable {
         let brazilian = AVSpeechSynthesisVoice.speechVoices().filter { $0.language == "pt-BR" }
         return voiceNames.lazy.compactMap { name in
             brazilian.filter { $0.name == name }.max { $0.quality.rawValue < $1.quality.rawValue }
-        }.first ?? AVSpeechSynthesisVoice(language: "pt-BR")
+        }.first
     }
 
     fileprivate var fur: Color {

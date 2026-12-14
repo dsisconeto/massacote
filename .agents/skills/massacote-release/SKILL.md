@@ -1,0 +1,15 @@
+---
+name: massacote-release
+description: Publish a Massacote macOS release from this repository. Use when the user says "fazer release", "faz uma release", or asks to release a new build of Massacote. Build, sign, notarize, install on the Mac, publish to Google Drive, and commit and push the release changes to GitHub.
+---
+
+# Massacote release
+
+A release is complete when the same notarized app is installed on this Mac and available in the public Drive folder, and the corresponding source commit is on GitHub. Run this workflow only when the user requests a release. Use the repository's notification instructions.
+
+1. Fetch and inspect the release branch and worktree. Release from `main` to `origin/main` unless the user specifies a different branch. Include release changes and leave unrelated files out of the public commit. Use the requested version or increment the patch version in `Assets/Info.plist`. Increase `CFBundleVersion` and verify that the versioned filename does not already exist in Drive.
+2. Run `rtk proxy bash Scripts/release.sh prepare`, then `rtk proxy bash Scripts/release.sh submit`. The script builds the app, signs it with Developer ID and uploads the archive using the Apple Developer account already signed in to Xcode. If the keychain is locked, bring up the normal Mac unlock flow for the user. If Xcode reports `No Accounts`, open **Xcode → Settings → Apple Accounts** and let the user sign in on the Mac. Use this Xcode workflow for authentication.
+3. Run `rtk proxy bash Scripts/release.sh package` and wait for the Apple export to succeed. Retry that command if the submission is still processing. A failed or pending export is not ready to publish. Keep the archive under `.build/releases/<version>-<build>/` to resume the same submission. The script creates and verifies `dist/Massacote-<version>-arm64.zip` with the stapled app inside.
+4. Close the running Massacote and install the exported app using `rtk proxy bash Scripts/install.sh .build/releases/<version>-<build>/notarizado/Massacote.app`. Verify the installed version, signature and notarization. Send a test event through `~/.local/bin/massacote` and verify receipt in `~/Library/Application Support/Massacote/History`.
+5. Copy the validated ZIP to the existing **Massacote** folder in the Google Drive desktop mount, under `~/Library/CloudStorage/GoogleDrive-*/Meu Drive/Massacote`. Match the mount to the public folder at <https://drive.google.com/drive/folders/1tVfeoMkSzI9U85pGmdI2rTTo1t72tX4R>. Publish the versioned ZIP alongside existing releases unless the user requests replacing one. Wait for sync, locate the new file's public Drive URL, and confirm its download matches the local ZIP byte for byte without using the user's signed-in browser session.
+6. Stage the intended release files, run `git diff --cached --check`, commit with the release version and push the branch. Compare the remote SHA with the local commit. Report the version, direct Drive link, verified local installation and GitHub commit. A website edit or GitHub Release is a separate operation when requested.
